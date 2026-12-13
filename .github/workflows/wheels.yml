@@ -29,6 +29,23 @@ jobs:
           target: ${{ matrix.target }}
           manylinux: "2014"
           args: --release --out dist -i python3.10 python3.11 python3.12 python3.13
+      - name: Drop SBOM files that hold CI paths
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, zipfile, os
+          for w in glob.glob("dist/*.whl"):
+              tmp = w + ".tmp"
+              with zipfile.ZipFile(w) as zi, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zo:
+                  for i in zi.infolist():
+                      if "/sboms/" in i.filename:
+                          continue
+                      data = zi.read(i.filename)
+                      if i.filename.endswith(".dist-info/RECORD"):
+                          data = b"".join(l for l in data.splitlines(True) if b"/sboms/" not in l)
+                      zo.writestr(i, data)
+              os.replace(tmp, w)
+          PY
       - uses: actions/upload-artifact@v4
         with: { name: "wheels-linux-${{ matrix.target }}", path: dist }
 
@@ -45,9 +62,28 @@ jobs:
             3.12
             3.13
       - uses: PyO3/maturin-action@v1
+        env:
+          RUSTFLAGS: '--remap-path-prefix=C:\Users\runneradmin=/build'
         with:
           target: x64
           args: --release --out dist -i python3.10 python3.11 python3.12 python3.13
+      - name: Drop SBOM files that hold CI paths
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, zipfile, os
+          for w in glob.glob("dist/*.whl"):
+              tmp = w + ".tmp"
+              with zipfile.ZipFile(w) as zi, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zo:
+                  for i in zi.infolist():
+                      if "/sboms/" in i.filename:
+                          continue
+                      data = zi.read(i.filename)
+                      if i.filename.endswith(".dist-info/RECORD"):
+                          data = b"".join(l for l in data.splitlines(True) if b"/sboms/" not in l)
+                      zo.writestr(i, data)
+              os.replace(tmp, w)
+          PY
       - uses: actions/upload-artifact@v4
         with: { name: wheels-windows-x64, path: dist }
 
@@ -68,9 +104,28 @@ jobs:
             3.12
             3.13
       - uses: PyO3/maturin-action@v1
+        env:
+          RUSTFLAGS: "--remap-path-prefix=/Users/runner=/build"
         with:
           target: ${{ matrix.target }}
           args: --release --out dist -i python3.10 python3.11 python3.12 python3.13
+      - name: Drop SBOM files that hold CI paths
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, zipfile, os
+          for w in glob.glob("dist/*.whl"):
+              tmp = w + ".tmp"
+              with zipfile.ZipFile(w) as zi, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zo:
+                  for i in zi.infolist():
+                      if "/sboms/" in i.filename:
+                          continue
+                      data = zi.read(i.filename)
+                      if i.filename.endswith(".dist-info/RECORD"):
+                          data = b"".join(l for l in data.splitlines(True) if b"/sboms/" not in l)
+                      zo.writestr(i, data)
+              os.replace(tmp, w)
+          PY
       - uses: actions/upload-artifact@v4
         with: { name: "wheels-macos-${{ matrix.target }}", path: dist }
 
