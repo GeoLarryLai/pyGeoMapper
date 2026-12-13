@@ -1,13 +1,13 @@
 name: Wheels
 
-# Builds wheels for every platform and runs a smoke test. Manual only; never uploads to PyPI.
+# Builds abi3 wheels (one per OS and CPU, Python 3.10+) and runs a smoke test. Manual only; never uploads to PyPI.
 on:
   workflow_dispatch:
     inputs:
       ref:
         description: "Tag or commit to build"
         required: true
-        default: "v0.3.0"
+        default: "v0.3.1"
 
 permissions:
   contents: read
@@ -28,7 +28,8 @@ jobs:
         with:
           target: ${{ matrix.target }}
           manylinux: "2014"
-          args: --release --out dist -i python3.10 python3.11 python3.12 python3.13
+          docker-options: -e RUSTFLAGS=--remap-path-prefix=${{ github.workspace }}=/build
+          args: --release --out dist -i python3.12
       - name: Drop SBOM files that hold CI paths
         shell: bash
         run: |
@@ -46,6 +47,22 @@ jobs:
                       zo.writestr(i, data)
               os.replace(tmp, w)
           PY
+      - name: Check wheels for CI paths
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, re, zipfile, sys
+          pat = re.compile(rb"/Users/|/home/runner|runneradmin|/workspace/|conda-bld|_h_env|_build_env|/opt/conda|/home/conda|/Users/runner|/__w/")
+          bad = 0
+          for w in glob.glob("dist/*.whl"):
+              with zipfile.ZipFile(w) as z:
+                  for n in z.namelist():
+                      hits = pat.findall(z.read(n))
+                      if hits:
+                          bad += len(hits); print(w, n, len(hits), sorted(set(hits)))
+          print("CI path hits:", bad)
+          sys.exit(1 if bad else 0)
+          PY
       - uses: actions/upload-artifact@v4
         with: { name: "wheels-linux-${{ matrix.target }}", path: dist }
 
@@ -55,18 +72,13 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: "${{ inputs.ref }}" }
       - uses: actions/setup-python@v5
-        with:
-          python-version: |
-            3.10
-            3.11
-            3.12
-            3.13
+        with: { python-version: "3.12" }
       - uses: PyO3/maturin-action@v1
         env:
           RUSTFLAGS: '--remap-path-prefix=C:\Users\runneradmin=/build'
         with:
           target: x64
-          args: --release --out dist -i python3.10 python3.11 python3.12 python3.13
+          args: --release --out dist -i python3.12
       - name: Drop SBOM files that hold CI paths
         shell: bash
         run: |
@@ -84,31 +96,44 @@ jobs:
                       zo.writestr(i, data)
               os.replace(tmp, w)
           PY
+      - name: Check wheels for CI paths
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, re, zipfile, sys
+          pat = re.compile(rb"/Users/|/home/runner|runneradmin|/workspace/|conda-bld|_h_env|_build_env|/opt/conda|/home/conda|/Users/runner|/__w/")
+          bad = 0
+          for w in glob.glob("dist/*.whl"):
+              with zipfile.ZipFile(w) as z:
+                  for n in z.namelist():
+                      hits = pat.findall(z.read(n))
+                      if hits:
+                          bad += len(hits); print(w, n, len(hits), sorted(set(hits)))
+          print("CI path hits:", bad)
+          sys.exit(1 if bad else 0)
+          PY
       - uses: actions/upload-artifact@v4
         with: { name: wheels-windows-x64, path: dist }
 
   macos:
-    runs-on: macos-15
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        target: [x86_64, aarch64]
+        include:
+          - { runner: macos-15, target: aarch64 }
+          - { runner: macos-15-intel, target: x86_64 }
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ inputs.ref }}" }
       - uses: actions/setup-python@v5
-        with:
-          python-version: |
-            3.10
-            3.11
-            3.12
-            3.13
+        with: { python-version: "3.12" }
       - uses: PyO3/maturin-action@v1
         env:
           RUSTFLAGS: "--remap-path-prefix=/Users/runner=/build"
         with:
           target: ${{ matrix.target }}
-          args: --release --out dist -i python3.10 python3.11 python3.12 python3.13
+          args: --release --out dist -i python3.12
       - name: Drop SBOM files that hold CI paths
         shell: bash
         run: |
@@ -125,6 +150,22 @@ jobs:
                           data = b"".join(l for l in data.splitlines(True) if b"/sboms/" not in l)
                       zo.writestr(i, data)
               os.replace(tmp, w)
+          PY
+      - name: Check wheels for CI paths
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, re, zipfile, sys
+          pat = re.compile(rb"/Users/|/home/runner|runneradmin|/workspace/|conda-bld|_h_env|_build_env|/opt/conda|/home/conda|/Users/runner|/__w/")
+          bad = 0
+          for w in glob.glob("dist/*.whl"):
+              with zipfile.ZipFile(w) as z:
+                  for n in z.namelist():
+                      hits = pat.findall(z.read(n))
+                      if hits:
+                          bad += len(hits); print(w, n, len(hits), sorted(set(hits)))
+          print("CI path hits:", bad)
+          sys.exit(1 if bad else 0)
           PY
       - uses: actions/upload-artifact@v4
         with: { name: "wheels-macos-${{ matrix.target }}", path: dist }
@@ -148,7 +189,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-15, macos-15-intel]
-        python: ["3.10", "3.11", "3.12", "3.13"]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/setup-python@v5
         with: { python-version: "${{ matrix.python }}" }
@@ -164,4 +205,4 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP"
-          python -c "import pygeomapper, pygeomapper._core; print(pygeomapper.__file__)"
+          python -c "import pygeomapper, pygeomapper._core; print(pygeomapper.__file__, pygeomapper.__version__)"

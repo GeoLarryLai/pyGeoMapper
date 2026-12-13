@@ -137,7 +137,7 @@ def test_version_strings_agree() -> None:
 def test_release_030_public_apis() -> None:
     import pygeomapper as pgm
 
-    assert pgm.__version__ == "0.3.0"
+    assert pgm.__version__ == "0.3.1"
     assert pgm.blend_dem is pgm.raster_io.blend_dem
     assert pgm.compute_los_from_unwrapped_phase is pgm.surface_change.compute_los_from_unwrapped_phase
     assert pgm.animate_3d_block_and_section is pgm.viewer_3d.animate_3d_block_and_section

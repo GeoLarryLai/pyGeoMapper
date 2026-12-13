@@ -31,7 +31,7 @@ except ImportError:  # pragma: no cover
     _core = None
     HAS_RUST_CORE = False
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 __all__ = [
     "__version__",
